@@ -4,6 +4,8 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -35,6 +37,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import com.google.gson.Gson;
+import com.koibots.scout.hub.sftp.RemoteInfo;
 import com.opencsv.CSVWriter;
 
 /**
@@ -54,6 +58,11 @@ public class Project
     })));
 
     private static final Pattern SQL_92_FIELD_NAME_PATTERN = Pattern.compile("(?i)^[a-z][a-z0-9_]*$");
+
+    /**
+     * Name of the file in the project which stores SFTP information.
+     */
+    private static final String SFTP_INFO_FILE = "sftp.json";
 
     /**
      * Returns true if the specified code is prohibited
@@ -90,6 +99,8 @@ public class Project
      * The list of anylitics
      */
     private List<Analytic> analytics = new ArrayList<>();
+
+    private RemoteInfo sftpInfo;
 
     private Project() {
         // Only define a private constructor: clients must use static Factory methods.
@@ -139,6 +150,69 @@ public class Project
 
     public List<Analytic> getAnalytics() {
         return analytics;
+    }
+
+    public void saveSFTPInfo(RemoteInfo sftpInfo)
+        throws IOException
+    {
+        File sftpInfoFile = new File(getDirectory(), SFTP_INFO_FILE);
+        Gson gson = new Gson();
+        try(FileWriter out = new FileWriter(sftpInfoFile, StandardCharsets.UTF_8)) {
+            gson.toJson(sftpInfo, out);
+        }
+
+        setSFTPInfo(sftpInfo);
+    }
+
+    private void readSFTPInfo() {
+        File sftpInfoFile = new File(getDirectory(), SFTP_INFO_FILE);
+
+        if(!sftpInfoFile.isFile()) {
+            return;
+        }
+
+        Gson gson = new Gson();
+
+        try(FileReader reader = new FileReader(sftpInfoFile, StandardCharsets.UTF_8)) {
+            Map<?, ?> data = gson.fromJson(reader, Map.class);
+
+            RemoteInfo sftp = new RemoteInfo((String)data.get("host"),
+                    (String)data.get("username"),
+                    (String)data.get("path"));
+
+            Object port = data.get("port");
+            if(port instanceof Number) {
+                int p = ((Number)port).intValue();
+                if(p < 1 || p > 65535) {
+                    port = null;
+                }
+            } else if(port instanceof String) {
+                try {
+                    port = Integer.valueOf((String)port);
+                } catch (NumberFormatException nfe) {
+                    port = null;
+                }
+            }
+
+            if(null == port) {
+                port = 22;
+            }
+
+            sftp.setPort(((Number)port).intValue());
+
+            setSFTPInfo(sftp);
+        } catch (IOException ioe) {
+            // Mostly ignore
+            ioe.printStackTrace();
+        }
+    }
+
+    private void setSFTPInfo(RemoteInfo sftpInfo) {
+        this.sftpInfo = sftpInfo;
+    }
+
+    public RemoteInfo getSFTPInfo() {
+        return sftpInfo;
     }
 
     private String getDatabaseURL() {
@@ -820,6 +894,7 @@ public class Project
 
         project.setDirectory(dir);
         project.readConfig();
+        project.readSFTPInfo();
         try {
             project.loadDatabase("jdbc:derby:" + new File(dir, DB_SUBDIRECTORY).getAbsolutePath());
             project.verifyDatabase();

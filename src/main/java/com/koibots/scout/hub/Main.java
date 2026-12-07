@@ -190,7 +190,7 @@ public class Main {
     /**
      * SFTP connection information.
      */
-    private RemoteInfo sftpInfo;
+    private RemoteInfo defaultSftpInfo;
 
     // Actions which can be manifested as buttons or menu items
     private Action _newAction;
@@ -584,6 +584,10 @@ public class Main {
         _uploadWebApplicationAction = new ActionBase("action.uploadWebApp") {
             @Override
             public void actionPerformed(ActionEvent e) {
+                RemoteInfo sftpInfo = _project.getSFTPInfo();
+                if(null == sftpInfo) {
+                    sftpInfo = defaultSftpInfo;
+                }
                 SftpUploadDialog upload = new SftpUploadDialog(_main,
                         sftpInfo.getHost(),
                         sftpInfo.getPort(),
@@ -602,6 +606,15 @@ public class Main {
                     // It's okay if these are "", we want to save them that way
                     sftpInfo.setKeyFile(upload.getKeyFile());
                     sftpInfo.setKnownHostsFile(upload.getKnownHostsFile());
+
+                    try {
+                        _project.saveSFTPInfo(defaultSftpInfo);
+                    } catch (IOException ioe) {
+                        // Mostly ignore
+                        ioe.printStackTrace();
+                    }
+
+                    defaultSftpInfo = sftpInfo;
                 }
             }
         };
@@ -1565,7 +1578,7 @@ System.out.println("Loaded preferences: " + toString(prefs));
         remote.setKeyFile(keyFile);
         remote.setKnownHostsFile(knownHostsFile);
 
-        sftpInfo = remote;
+        defaultSftpInfo = remote;
     }
 
     private void scan() {
@@ -1727,12 +1740,12 @@ System.out.println("Loaded preferences: " + toString(prefs));
         prefs.putBoolean(PREFS_KEY_RESCAN_IMMEDIATELY, getRescanImmediately());
         prefs.putBoolean(PREFS_KEY_USE_PLATFORM_FILE_DIALOGS, getUsePlatformFileDialogs());
 
-        prefs.put(PREFS_KEY_SFTP_HOST, sftpInfo.getHost());
-        prefs.putInt(PREFS_KEY_SFTP_PORT, sftpInfo.getPort());
-        prefs.put(PREFS_KEY_SFTP_USERNAME, sftpInfo.getUsername());
-        prefs.put(PREFS_KEY_SFTP_KEY_FILE, sftpInfo.getKeyFile());
-        prefs.put(PREFS_KEY_SFTP_KNOWN_HOSTS_FILE, sftpInfo.getKnownHostsFile());
-        prefs.put(PREFS_KEY_SFTP_REMOTE_DIRECTORY, sftpInfo.getPath());
+        prefs.put(PREFS_KEY_SFTP_HOST, defaultSftpInfo.getHost());
+        prefs.putInt(PREFS_KEY_SFTP_PORT, defaultSftpInfo.getPort());
+        prefs.put(PREFS_KEY_SFTP_USERNAME, defaultSftpInfo.getUsername());
+        prefs.put(PREFS_KEY_SFTP_KEY_FILE, defaultSftpInfo.getKeyFile());
+        prefs.put(PREFS_KEY_SFTP_KNOWN_HOSTS_FILE, defaultSftpInfo.getKnownHostsFile());
+        prefs.put(PREFS_KEY_SFTP_REMOTE_DIRECTORY, defaultSftpInfo.getPath());
 
 System.out.println("Saving preferences: " + toString(prefs));
         try {
