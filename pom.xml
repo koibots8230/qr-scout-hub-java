@@ -15,7 +15,7 @@
     -->
     <groupId>koibots</groupId>
     <artifactId>qr-scout-hub</artifactId>
-    <version>0.0.1</version>
+    <version>0.0.2</version>
     <packaging>jar</packaging>
 
     <!--
@@ -366,6 +366,12 @@
       <version>${opencsv.version}</version>
     </dependency>
 
+    <!-- Jsch for sftp capabilities -->
+    <dependency>
+      <groupId>com.github.mwiede</groupId>
+      <artifactId>jsch</artifactId>
+      <version>2.28.8</version>
+    </dependency>
 <!--
         <dependency>
             <groupId></groupId>
@@ -810,7 +816,7 @@
                       <argument>--mac-entitlements</argument>
                       <argument>${project.basedir}/src/jpackage/entitlements.plist</argument>
 
-                      <argument>--mac-sign</argument>
+                      <!-- <argument>- -mac-sign</argument> -->
 
 <!--
 <argument>- -mac-app-image-sign-identity</argument>
@@ -1223,7 +1229,7 @@
                       <resource>
                         <directory>src/jpackage/</directory>
                         <includes>
-                          <include>${project.build.finalName}.ico</include>
+                          <include>${project.name}.ico</include>
                         </includes>
                       </resource>
                     </resources>

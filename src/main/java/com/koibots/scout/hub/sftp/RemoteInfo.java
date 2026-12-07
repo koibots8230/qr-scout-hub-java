@@ -11,7 +11,7 @@ public class RemoteInfo
     private int port = 22;
     private String knownHostsFile;
     private String keyFile;
-    private String password;
+    private transient String password;
 
     private boolean disableKeyChecking = false;
 
