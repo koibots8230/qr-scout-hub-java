@@ -310,8 +310,26 @@ public class Project
         }
     }
 
+    private static final String SQL_STATE_COLUMN_NOT_FOUND = "42X04";
+
     private int getRecordCount(Connection conn) throws SQLException {
         try(PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) AS cnt FROM stand_scouting WHERE deleted = FALSE");
+            ResultSet rs = ps.executeQuery();) {
+
+            if(rs.next()) {
+                return rs.getInt("cnt");
+            } else {
+                return 0;
+            }
+        } catch (SQLException sqle) {
+            if(!SQL_STATE_COLUMN_NOT_FOUND.equals(sqle.getSQLState())) {
+                throw sqle;
+
+            }
+        }
+        // If we got here, the "deleted" column is not found in this database;
+        // count all rows instead.
+        try(PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) AS cnt FROM stand_scouting");
             ResultSet rs = ps.executeQuery();) {
 
             if(rs.next()) {
