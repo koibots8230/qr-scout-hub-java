@@ -199,8 +199,6 @@ public class Project
             }
 
             sftp.setPort(((Number)port).intValue());
-            sftp.setKnownHostsFile((String)data.get("knownHostsFile"));
-            sftp.setKeyFile((String)data.get("keyFile"));
 
             setSFTPInfo(sftp);
         } catch (IOException ioe) {
