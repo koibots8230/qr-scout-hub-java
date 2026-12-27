@@ -2,7 +2,7 @@
 A data aggregation hub for QR Scout.
 
 # How to build and run
-This project uses Apache Maven to build. You will need a JDK Java 21 or later)
+This project uses Apache Maven to build. You will need a JDK (Java 21 or later)
 and Maven 3.6 or later installed to build.
 
 ```
@@ -28,14 +28,7 @@ Once you've run that, you should have an executable JAR file in
 <code>target/</code>. That JAR file is a bit awkward to run since it only
 contains the main application classes and not all of the dependencies.
 
-We've included two scripts that can make this easier, but first you need to
-copy all of the dependencies into a convenient place:
-
-```
-$ mvn dependency:copy-dependencies
-```
-
-This will copy all dependencies into <code>target/dependency</code>.
+We've included a script that can make this easier:
 
 ```
 $ ./run.sh  (or run.bat on Windows)
@@ -111,7 +104,7 @@ $ MAIN_CLASS=com.koibots.scout.hub.GameConfig ./run.sh
 ```
 
 ## CodeScanner
-CodeScanner will start a camera and scan a QR code
+CodeScanner will start a camera and scan a QR code.
 
 ```
 $ MAIN_CLASS=com.koibots.scout.hub.CodeScanner ./run.sh
