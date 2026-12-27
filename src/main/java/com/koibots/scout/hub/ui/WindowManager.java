@@ -97,4 +97,13 @@ public class WindowManager
     public boolean isRegistered(Window window) {
         return windows.containsKey(window);
     }
+
+    public void closeAll() {
+        for(Window window : windows.keySet()) {
+            unregisterWindow(window);
+            window.dispose();
+        }
+
+        windows.clear();
+    }
 }

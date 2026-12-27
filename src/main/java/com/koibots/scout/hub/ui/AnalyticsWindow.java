@@ -3,8 +3,10 @@ package com.koibots.scout.hub.ui;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Window;
+import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.Action;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -26,18 +28,33 @@ public class AnalyticsWindow
     private static final long serialVersionUID = 3889703546419862758L;
 
     private JPanel contents;
-    private List<AnalyticWindow> _analyticWindows;
+    private ArrayList<AnalyticWindow> _analyticWindows = new ArrayList<>();
     private AnalyticUpdater _analyticUpdater;
     private Queryable _queryable;
+    private final WindowManager _windowManager;
+    private WindowManager.Listener _windowListener = new WindowManager.Listener() {
+        @Override
+        public void windowAdded(Window window, Action action) {
+            if(window instanceof AnalyticWindow) {
+                // Remember that we opened this Window
+                _analyticWindows.add((AnalyticWindow)window);
+            }
+        }
+
+        @Override
+        public void windowRemoved(Window window, Action action) {
+            _analyticWindows.remove(window);
+        }
+    };
 
     public AnalyticsWindow(Window owner,
-            List<Analytic> analytics,
-            List<AnalyticWindow> analyticWindows,
-            Queryable queryable,
-            AnalyticUpdater analyticUpdater) {
-        _analyticWindows = analyticWindows;
+                           List<Analytic> analytics,
+                           Queryable queryable,
+                           AnalyticUpdater analyticUpdater,
+                           WindowManager windowManager) {
         _analyticUpdater = analyticUpdater;
         _queryable = queryable;
+        _windowManager = windowManager;
 
         setTitle("Analytics");
 
@@ -84,6 +101,8 @@ public class AnalyticsWindow
         setMinimumSize(new Dimension(300, 200));
         pack();
         setLocationRelativeTo(owner);
+
+        _windowManager.addListener(_windowListener);
     }
 
     private void removeAnalytic(Analytic analytic) {
@@ -126,11 +145,11 @@ public class AnalyticsWindow
                     _analyticUpdater.deleteAnalytic(analytic);
 
                     // Close any open analytic window
-                    for(AnalyticWindow wnd : _analyticWindows) {
-                        if(analytic.equals(wnd.getAnalytic())) {
-                            wnd.dispose();
-                        }
+                    AnalyticWindow aw = getAnalyticWindow(analytic);
+                    if(null != aw) {
+                        aw.dispose();
                     }
+
                     // Remove the panel from the analytics window
                     removeAnalytic(analytic);
                 } catch (Throwable err) {
@@ -152,25 +171,40 @@ public class AnalyticsWindow
             // Check to see if a window for this Analytic is
             // already open. If it is already open, just bring it
             // to the foreground.
-            for(AnalyticWindow wnd : _analyticWindows) {
-                if(analytic.equals(wnd.getAnalytic())) {
-                    wnd.toFront();
-                    wnd.requestFocus();
-                    return;
-                }
+            AnalyticWindow aw = getAnalyticWindow(analytic);
+            if(null != aw) {
+                aw.toFront();
+                aw.requestFocus();
+            } else {
+                // Nope? Okay, create a new window and register it.
+                aw = new AnalyticWindow(this, analytic, _queryable);
+                aw.init();
+
+                _windowManager.registerWindow(aw, aw.getTitle());
+
+                aw.setVisible(true);
             }
-
-            // Nope? Okay, create a new window and register it.
-            AnalyticWindow aw = new AnalyticWindow(this, analytic, _queryable);
-            aw.init();
-
-            // Remember that we opened this Window
-            _analyticWindows.add(aw);
-
-            aw.setVisible(true);
         });
 
         return analyticButton;
+    }
+
+    @Override
+    public void dispose() {
+        // De-register our listener from the WindowManager
+        _windowManager.removeListener(_windowListener);
+
+        super.dispose();
+    }
+
+    private AnalyticWindow getAnalyticWindow(Analytic analytic) {
+        for(AnalyticWindow wnd : _analyticWindows) {
+            if(analytic.equals(wnd.getAnalytic())) {
+                return wnd;
+            }
+        }
+
+        return null;
     }
 
     private JButton createAnalyticEditButton(Analytic analytic, JButton analyticButton) {
@@ -184,9 +218,15 @@ public class AnalyticsWindow
 
             if(editor.isConfirmed()) {
                 try {
-                    _analyticUpdater.updateAnalytic(analytic, editor.getUserObject());
+                    Analytic newAnalytic = editor.getUserObject();
 
-                    analyticButton.setText(editor.getUserObject().getName());
+                    _analyticUpdater.updateAnalytic(analytic, newAnalytic);
+
+                    AnalyticWindow aw = getAnalyticWindow(analytic);
+                    if(null != aw) {
+                        aw.setTitle(newAnalytic.getName());
+                    }
+                    analyticButton.setText(newAnalytic.getName());
                 } catch (Throwable t) {
                     UIUtils.showError(t, this);
                 }

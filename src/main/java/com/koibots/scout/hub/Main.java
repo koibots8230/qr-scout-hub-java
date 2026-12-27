@@ -52,7 +52,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.MissingResourceException;
@@ -101,7 +100,6 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import com.koibots.scout.hub.sftp.RemoteInfo;
-import com.koibots.scout.hub.ui.AnalyticWindow;
 import com.koibots.scout.hub.ui.AnalyticsWindow;
 import com.koibots.scout.hub.ui.CodeScanner;
 import com.koibots.scout.hub.ui.DatabaseEditor;
@@ -177,13 +175,6 @@ public class Main {
     private JLabel _statusLine;
 
     private AnalyticsWindow _analyticsWindow;
-
-    /**
-     * A list of Windows that are actually open.
-     *
-     * We use this to avoid opening the same window multiple times.
-     */
-    private ArrayList<AnalyticWindow> _analyticWindows = new ArrayList<AnalyticWindow>();
 
     /**
      * The currently open project.
@@ -629,13 +620,9 @@ public class Main {
             @Override
             public void actionPerformed(ActionEvent e) {
                 // If the window already exists, just show it.
-                //
-                // When the window closes, null-out the reference
-                // so we can re-create it the next time it's requested.
                 if(null == _analyticsWindow) {
                     _analyticsWindow = new AnalyticsWindow(_main,
                             _project.getAnalytics(),
-                            _analyticWindows,
                             new Queryable() {
                                 @Override
                                 public List<Object[]> query(String query) throws IOException, SQLException
@@ -667,7 +654,6 @@ public class Main {
                                 }
                             },
                             new AnalyticUpdater() {
-
                                 @Override
                                 public void updateAnalytic(Analytic oldAnalytic, Analytic newAnalytic)
                                         throws IOException {
@@ -678,7 +664,8 @@ public class Main {
                                 public void deleteAnalytic(Analytic analytic) throws IOException {
                                     _project.deleteAnalytic(analytic);
                                 }
-                            });
+                            },
+                            _windowManager);
 
                     // Attach the Analytics window to the Window menu
                     _windowManager.registerWindow(_analyticsWindow, getWindowTitle(_analyticsWindow));
@@ -690,10 +677,11 @@ public class Main {
                     });
                     _windowMenu.add(item);
 */
+                    // When the window closes, null-out the reference
+                    // so we can re-create it the next time it's requested.
                     _analyticsWindow.addWindowListener(new WindowAdapter() {
                         @Override
-                        public void windowClosing(WindowEvent e) {
-//                            removeWindowMenuItem(_analyticsWindow.getTitle());
+                        public void windowClosed(WindowEvent e) {
                             _analyticsWindow = null;
                         }
                     });
@@ -1898,21 +1886,13 @@ System.out.println("Saving preferences: " + toString(prefs));
     }
 
     private void closeProject() {
+        // Close any project-related windows that are open
+        _windowManager.closeAll();
+
         setProjectLoaded(false);
 
         _main.setTitle(PROGRAM_NAME);
         _statusLine.setText(UIUtils.getString("info.statusBar.projectClosed"));
-
-        // Close any analytic windows
-        for(Iterator<AnalyticWindow> i=_analyticWindows.iterator(); i.hasNext(); ) {
-            i.next().dispose();
-            i.remove();
-        }
-
-        if(null != _analyticsWindow) {
-            // Close the analytics window which is only appropriate for a specific project
-            _analyticsWindow.dispose();
-        }
 
         _project = null;
     }
