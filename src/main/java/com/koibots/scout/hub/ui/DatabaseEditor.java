@@ -2,7 +2,6 @@ package com.koibots.scout.hub.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Toolkit;
-import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
@@ -12,13 +11,14 @@ import java.util.Objects;
 
 import javax.swing.AbstractAction;
 import javax.swing.InputMap;
-import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.event.TableModelListener;
 import javax.swing.table.AbstractTableModel;
@@ -27,43 +27,54 @@ import javax.swing.table.AbstractTableModel;
  * A dialog for editing a project database.
  */
 public class DatabaseEditor
-    extends JDialog
+    extends JFrame
+    implements Refreshable
 {
     private static final long serialVersionUID = -3761102509155330653L;
 
-    private DatabaseEditorTableModel tableModel;
+    public interface Datasource {
+        public List<String[]> getData();
+    }
 
-    public DatabaseEditor(Window owner) {
-        super(owner);
+    public interface RecordUpdater {
+        void updateRecord(String[] record) throws Exception;
+    }
+
+    private DatabaseEditorTableModel tableModel;
+    private final JTable _table;
+    private final Datasource _datasource;
+    private final RecordUpdater _recordUpdater;
+
+    public DatabaseEditor(Datasource datasource, RecordUpdater recordUpdater) {
+        _datasource = datasource;
+        _recordUpdater = recordUpdater;
 
         setTitle("Database Editor");
-
-        setModal(true);
 
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         UIUtils.setupCloseBehavior(getRootPane(), UIUtils.windowClosingAction);
 
         JPanel contents = new JPanel(new BorderLayout());
 
-        JTable table = new JTable(tableModel = new DatabaseEditorTableModel());
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        contents.add(new JScrollPane(table), BorderLayout.CENTER);
+        _table = new JTable(tableModel = new DatabaseEditorTableModel());
+        _table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        contents.add(new JScrollPane(_table), BorderLayout.CENTER);
 
         // Allow multi-row selection
-        table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        _table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 
         // Determine platform shortcut mask (Cmd on macOS, Ctrl elsewhere)
         int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
 
-        InputMap im = table.getInputMap(JTable.WHEN_FOCUSED);
+        InputMap im = _table.getInputMap(JTable.WHEN_FOCUSED);
 
         im.put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, menuMask), "deleteRows");
         im.put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, menuMask), "deleteRows"); // For full keyboards
 
-        table.getActionMap().put("deleteRows", new AbstractAction() {
+        _table.getActionMap().put("deleteRows", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                deleteSelectedRows(table);
+                deleteSelectedRows(_table);
             }
         });
         JPanel status = new JPanel();
@@ -72,12 +83,16 @@ public class DatabaseEditor
 
         setContentPane(contents);
 
-        pack();
+        refresh();
 
-        setLocationRelativeTo(owner);
+        pack();
     }
 
-    public void setData(List<String[]> data) {
+    private void setData(List<String[]> data) {
+        if (_table.isEditing()) {
+            _table.getCellEditor().stopCellEditing();
+        }
+
         tableModel.setData(data);
     }
 
@@ -169,7 +184,7 @@ public class DatabaseEditor
             String oldValue = data[column];
 
             if(Objects.equals(oldValue, value)) {
-System.out.println("Not bothing to change old value " + oldValue + " to " + value);
+System.out.println("Not bothering to change old value " + oldValue + " to " + value);
                 // No actual change; don't bother to do anything
                 return;
             }
@@ -178,12 +193,15 @@ System.out.println("Updating row " + row + " column " + column + " with value " 
             data[column] = (String)value;
 
             try {
-                fireTableRowsUpdated(row, row);
+                // Persist the user's edit.
+                _recordUpdater.updateRecord(data);
+
+                fireTableCellUpdated(row, column);
             } catch (Exception e) {
                 UIUtils.showError(e, DatabaseEditor.this);
 
                 data[column] = oldValue;
-                fireTableRowsUpdated(row, row);
+                fireTableCellUpdated(row, column);
             }
         }
 
@@ -206,6 +224,14 @@ System.out.println("Updating row " + row + " column " + column + " with value " 
                 // Toggle deleted flag in the data
                 data[1] = Boolean.toString(!deleted);
 
+                try {
+                    _recordUpdater.updateRecord(data);
+                } catch (Exception e) {
+                    data[1] = Boolean.toString(deleted);
+
+                    UIUtils.showError(e, DatabaseEditor.this);
+                }
+
                 if (i > 0 && rows[i] == rows[i - 1] + 1) {
                     // Still contiguous
                     end = rows[i];
@@ -220,5 +246,15 @@ System.out.println("Updating row " + row + " column " + column + " with value " 
 
             fireTableRowsUpdated(start, end);
         }
+    }
+
+    @Override
+    public void refresh() {
+        // Load the data in a separate thread
+        new Thread(() -> {
+            List<String[]> data = _datasource.getData();
+
+            SwingUtilities.invokeLater(() -> setData(data));
+        }).start();
     }
 }
