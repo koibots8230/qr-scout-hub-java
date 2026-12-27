@@ -51,6 +51,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -87,8 +88,6 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
-import javax.swing.event.TableModelEvent;
-import javax.swing.event.TableModelListener;
 import javax.swing.filechooser.FileFilter;
 import org.bytedeco.javacv.FrameGrabber;
 
@@ -176,6 +175,8 @@ public class Main {
     private JLabel _statusLine;
 
     private AnalyticsWindow _analyticsWindow;
+
+    private DatabaseEditor _databaseEditor;
 
     /**
      * The currently open project.
@@ -780,39 +781,39 @@ public class Main {
         _editDatabaseAction = new ActionBase("action.editDatabase") {
             @Override
             public void actionPerformed(ActionEvent e) {
-                try {
-                    DatabaseEditor de = new DatabaseEditor(_main);
-                    de.setData(_project.getRecords());
-                    de.addTableListener(new TableModelListener() {
+                if(null == _databaseEditor) {
+                    DatabaseEditor de = new DatabaseEditor(new DatabaseEditor.Datasource() {
                         @Override
-                        public void tableChanged(TableModelEvent e) {
-                            switch(e.getType()) {
-                                case TableModelEvent.UPDATE:
-                                    try {
-                                        for(int row = e.getFirstRow(); row <= e.getLastRow(); ++row) {
-                                            _project.updateRecord(de.getData(row));
-                                        }
-                                        _statusLine.setText(MessageFormat.format(UIUtils.getString("info.statusBar.recordCount"), _project.getRecordCount()));
-                                    } catch (RuntimeException rte) {
-                                        // Throw this back to the TableModel to deal with
-                                        throw rte;
-                                    } catch (Exception ex) {
-                                        // Throw this back to the TableModel to deal with
-                                        throw new IllegalStateException("Table change veto", ex);
-                                    }
-                                default:
-                                    // Do nothing
+                        public List<String[]> getData() {
+                            try {
+                                return _project.getRecords();
+                            } catch (Throwable t) {
+                                showError(t);
+
+                                return Collections.emptyList();
                             }
+                        }
+                    },
+                    new DatabaseEditor.RecordUpdater() {
+                        @Override
+                        public void updateRecord(String[] record) throws Exception {
+                            _project.updateRecord(record);
+                            _statusLine.setText(MessageFormat.format(UIUtils.getString("info.statusBar.recordCount"), _project.getRecordCount()));
+                            refreshWindowContents();
                         }
                     });
 
-                    de.setVisible(true);
+                    de.addWindowListener(new WindowAdapter() {
+                        @Override
+                        public void windowClosed(WindowEvent evt) {
+                            _databaseEditor = null;
+                        }
+                    });
 
-                    // Update any other windows after data changes
-                    refreshWindowContents();
-                } catch (Exception ex) {
-                    showError(ex);
-                }
+                    _databaseEditor = de;
+                    _databaseEditor.setVisible(true);
+                    _windowManager.registerWindow(de, de.getTitle());
+               }
             }
         };
 
