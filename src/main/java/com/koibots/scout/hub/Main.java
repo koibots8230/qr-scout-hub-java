@@ -105,6 +105,7 @@ import com.koibots.scout.hub.ui.CodeScanner;
 import com.koibots.scout.hub.ui.DatabaseEditor;
 import com.koibots.scout.hub.ui.FileViewer;
 import com.koibots.scout.hub.ui.GameConfigEditorDialog;
+import com.koibots.scout.hub.ui.Refreshable;
 import com.koibots.scout.hub.ui.SftpUploadDialog;
 import com.koibots.scout.hub.ui.UIUtils;
 import com.koibots.scout.hub.ui.WindowManager;
@@ -806,6 +807,9 @@ public class Main {
                     });
 
                     de.setVisible(true);
+
+                    // Update any other windows after data changes
+                    refreshWindowContents();
                 } catch (Exception ex) {
                     showError(ex);
                 }
@@ -1946,6 +1950,8 @@ System.out.println("Saving preferences: " + toString(prefs));
 
             int recordCount = _project.getRecordCount();
 
+            refreshWindowContents();
+
             SwingUtilities.invokeLater(() -> {
                 _recordText.setText(UIUtils.getString("recordText.importSuccessful"));
                 _statusLine.setText(MessageFormat.format(UIUtils.getString("info.statusBar.recordCount"), recordCount));
@@ -1963,6 +1969,14 @@ System.out.println("Saving preferences: " + toString(prefs));
             });
         } catch (Throwable t) {
             showError(t);
+        }
+    }
+
+    private void refreshWindowContents() {
+        for(Window window : _windowManager.getWindows()) {
+            if(window instanceof Refreshable) {
+                ((Refreshable)window).refresh();
+            }
         }
     }
 
