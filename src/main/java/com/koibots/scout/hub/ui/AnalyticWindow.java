@@ -7,6 +7,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.List;
 
 import javax.swing.JButton;
@@ -14,6 +15,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.table.AbstractTableModel;
 
@@ -58,8 +60,6 @@ public class AnalyticWindow
 
         JPanel contents = new JPanel(new BorderLayout());
 
-        runQuery();
-
         JTable table = new JTable(_tableModel);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         contents.add(new JScrollPane(table), BorderLayout.CENTER);
@@ -68,7 +68,6 @@ public class AnalyticWindow
         JButton run = new JButton(UIUtils.getString("analytics.button.run.label"));
         run.addActionListener((e) -> {
             runQuery();
-
         });
         buttons.add(run);
         contents.add(buttons, BorderLayout.SOUTH);
@@ -77,12 +76,21 @@ public class AnalyticWindow
         setMinimumSize(new Dimension(300, 200));
 
         pack();
+
+        refresh();
+    }
+
+    public void refresh() {
+        // Run the query in the background
+        new Thread(() -> runQuery()).start();
     }
 
     private void runQuery() {
         System.out.println("Running query: " + _analytic.getQuery());
         try {
-            _tableModel.setData(_dataSource.query(_analytic.getQuery()));
+            List<Object[]> data = _dataSource.query(_analytic.getQuery());
+
+            SwingUtilities.invokeLater(() -> _tableModel.setData(data));
         } catch (SQLException sqle) {
             UIUtils.showError(sqle, this);
             return;
@@ -97,7 +105,7 @@ public class AnalyticWindow
     {
         private static final long serialVersionUID = 3348828243019993524L;
 
-        private List<Object[]> _data;
+        private List<Object[]> _data = Collections.emptyList();
         public void setData(List<Object[]> data) {
             _data = data;
 
@@ -115,7 +123,11 @@ public class AnalyticWindow
 
         @Override
         public int getColumnCount() {
-            return _data.get(0).length;
+            if(null == _data || _data.isEmpty()) {
+                return 0;
+            } else {
+                return _data.get(0).length;
+            }
         }
 
         @Override
