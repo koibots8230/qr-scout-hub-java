@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Desktop;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FileDialog;
 import java.awt.FlowLayout;
@@ -11,6 +12,7 @@ import java.awt.Frame;
 import java.awt.Image;
 import java.awt.Taskbar;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.desktop.AboutEvent;
 import java.awt.desktop.AboutHandler;
 import java.awt.desktop.OpenFilesEvent;
@@ -107,6 +109,7 @@ import com.koibots.scout.hub.ui.FileViewer;
 import com.koibots.scout.hub.ui.GameConfigEditorDialog;
 import com.koibots.scout.hub.ui.SftpUploadDialog;
 import com.koibots.scout.hub.ui.UIUtils;
+import com.koibots.scout.hub.ui.WindowManager;
 import com.koibots.scout.hub.utils.AnalyticUpdater;
 import com.koibots.scout.hub.utils.Queryable;
 
@@ -221,6 +224,8 @@ public class Main {
     private JCheckBoxMenuItem _usePlatformFileDialogsOption;
     private Action _usePlatformFileDialogsAction;
 
+    private final WindowManager _windowManager = new WindowManager();
+
     /**
      * The number of camera failures since process start.
      */
@@ -294,8 +299,9 @@ public class Main {
      * These menus and menu items are dynamic, and will need to be updated
      * at various times.
      */
-//    private JMenu _windowMenu;
-//    private JMenuItem _projectMenuItem;
+    private JMenu _windowMenu;
+    private final Map<Window, JMenuItem> _windowMenuItems = new HashMap<>();
+    //    private JMenuItem _projectMenuItem;
 
     public void safeInit() {
         try {
@@ -673,6 +679,9 @@ public class Main {
                                     _project.deleteAnalytic(analytic);
                                 }
                             });
+
+                    // Attach the Analytics window to the Window menu
+                    _windowManager.registerWindow(_analyticsWindow, getWindowTitle(_analyticsWindow));
 /*
                     JMenuItem item = new JMenuItem("Analytics");
                     item.addActionListener((ev) -> {
@@ -1325,13 +1334,45 @@ public class Main {
 //            _main.requestFocus();
 //        });
 //        _windowMenu.add(_projectMenuItem);
-//        menubar.add(_windowMenu);
 
         menu = new JMenu(getString("menu.options.name"));
         menu.add(_importImmediatelyOption = new JCheckBoxMenuItem(_importImmediatelyAction));
         menu.add(_rescanImmediatelyOption = new JCheckBoxMenuItem(_rescanImmediatelyAction));
         menu.add(_usePlatformFileDialogsOption = new JCheckBoxMenuItem(_usePlatformFileDialogsAction));
         menubar.add(menu);
+
+        _windowMenu = new JMenu(getString("menu.window.name"));
+        _windowMenu.add(new JMenuItem("Minimize"));
+        _windowMenu.add(new JMenuItem("Zoom"));
+        _windowMenu.addSeparator();
+
+        menubar.add(_windowMenu);
+
+        // Listen for windows being registered/unregistered.
+        WindowManager.Listener windowListener = new WindowManager.Listener() {
+            @Override
+            public void windowAdded(Window window, Action action) {
+                JMenuItem item = new JMenuItem(action);
+
+                _windowMenuItems.put(window, item);
+
+                _windowMenu.add(item);
+            }
+
+            @Override
+            public void windowRemoved(Window window, Action action) {
+                JMenuItem item = _windowMenuItems.get(window);
+
+                if(null != item) {
+                    _windowMenu.remove(item);
+                }
+
+                // Remove the key even if the value is null
+                _windowMenuItems.remove(window);
+            }
+        };
+
+        _windowManager.addListener(windowListener);
 
         menu = new JMenu(getString("menu.help.name"));
 
@@ -1400,6 +1441,16 @@ public class Main {
         menubar.add(menu);
 
         return menubar;
+    }
+
+    private String getWindowTitle(Window window) {
+        if (window instanceof Frame) {
+            return ((Frame) window).getTitle();
+        } else if (window instanceof Dialog) {
+            return ((Dialog) window).getTitle();
+        }
+
+        return "Untitled Window";
     }
 
 //    private void removeWindowMenuItem(String windowTitle) {
