@@ -765,7 +765,7 @@ public class Project
     public List<Object[]> queryDatabase(String sql)
         throws IOException, SQLException
     {
-        System.out.println("Running query: " + sql);
+        System.out.println("Running SQL query: " + sql);
 
         try (Connection conn = DriverManager.getConnection(getDatabaseURL());
              PreparedStatement ps = conn.prepareStatement(sql);
