@@ -27,6 +27,7 @@ import com.koibots.scout.hub.utils.Queryable;
  */
 public class AnalyticWindow
     extends JFrame
+    implements Refreshable
 {
     private static final long serialVersionUID = 6695278361287847426L;
 
@@ -67,7 +68,7 @@ public class AnalyticWindow
         JPanel buttons = new JPanel();
         JButton run = new JButton(UIUtils.getString("analytics.button.run.label"));
         run.addActionListener((e) -> {
-            runQuery();
+            refresh();
         });
         buttons.add(run);
         contents.add(buttons, BorderLayout.SOUTH);
@@ -80,6 +81,7 @@ public class AnalyticWindow
         refresh();
     }
 
+    @Override
     public void refresh() {
         // Run the query in the background
         new Thread(() -> runQuery()).start();
