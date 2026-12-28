@@ -17,6 +17,7 @@ import java.awt.image.BufferedImage;
 import java.io.PrintStream;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -456,11 +457,15 @@ public class CodeScanner {
         System.out.println("Enumerating cameras by probing...");
 
         for (int i = 0; i < 10; i++) {
+            long elapsed = System.currentTimeMillis();
+
             try (OpenCVFrameGrabber grabber = new OpenCVFrameGrabber(i)) {
                 grabber.start();
 
+                elapsed = System.currentTimeMillis() - elapsed;
+
                 System.out.println("Camera " + i + " available "
-                    + "(" + grabber.getImageWidth() + "x" + grabber.getImageHeight() + ")");
+                    + "(" + grabber.getImageWidth() + "x" + grabber.getImageHeight() + ") after " + elapsed + "ms");
 
                 System.out.println("Camera Metadata: " + grabber.getMetadata());
 
@@ -468,6 +473,7 @@ public class CodeScanner {
             } catch (FrameGrabber.Exception fge) {
                 // No more devices
                 System.out.println("No device at index " + i + "; stopping");
+                fge.printStackTrace();
 
                 break;
             }
@@ -482,8 +488,17 @@ public class CodeScanner {
             if(cancelled) {
                 return null;
             }
+
+            long elapsed = System.currentTimeMillis();
             try (OpenCVFrameGrabber grabber = new OpenCVFrameGrabber(i)) {
+                System.out.println("Calling grabber.start()");
+                grabber.setOption(org.bytedeco.opencv.global.opencv_videoio.CAP_PROP_OPEN_TIMEOUT_MSEC, 3000);
                 grabber.start();
+
+                elapsed = System.currentTimeMillis() - elapsed;
+
+                System.out.println("Camera " + i + " available "
+                        + "(" + grabber.getImageWidth() + "x" + grabber.getImageHeight() + ") after " + elapsed + "ms");
 
                 String deviceName = "Camera " + i + " (" + grabber.getImageWidth() + "x" + grabber.getImageHeight() + ")";
                 SwingUtilities.invokeLater(() -> status.setText(MessageFormat.format(UIUtils.getString("camera.status.discovered"), deviceName)));
@@ -492,13 +507,15 @@ public class CodeScanner {
 
                 grabber.stop();
             } catch (FrameGrabber.Exception fge) {
+                elapsed = System.currentTimeMillis() - elapsed;
+
                 // No more devices
-                System.out.println("No device at index " + i + "; stopping");
+                System.out.println("No device at index " + i + "; stopping after " + elapsed + "ms");
 
                 break;
             }
         }
-
+System.out.println("Found devices: " + devices);
         if(devices.isEmpty()) {
             return null;
         } else {
@@ -519,6 +536,7 @@ public class CodeScanner {
 
             return cameraDevices = getDevicesWith(OpenCVFrameGrabber.class, "OpenCVFrameGrabber");
         } catch (Throwable ignore) {
+            ignore.printStackTrace();
             SwingUtilities.invokeLater(() -> status.setText(UIUtils.getString("camera.status.enumeraringOpenCV.failed")) );
         }
 
@@ -527,6 +545,7 @@ public class CodeScanner {
 
             return cameraDevices = getDevicesWith(VideoInputFrameGrabber.class, "VideoInputFrameGrabber");
         } catch (Throwable ignore) {
+            ignore.printStackTrace();
             SwingUtilities.invokeLater(() -> status.setText(UIUtils.getString("camera.status.enumeraringVideoInput.failed")) );
         }
 
@@ -535,6 +554,7 @@ public class CodeScanner {
 
             return cameraDevices = getDevicesWith(FFmpegFrameGrabber.class, "FFmpegFrameGrabber");
         } catch (Throwable ignore) {
+            ignore.printStackTrace();
             SwingUtilities.invokeLater(() -> status.setText(UIUtils.getString("camera.status.enumeraringFFmped.failed")) );
         }
 
@@ -543,6 +563,64 @@ public class CodeScanner {
         }
 
         return cameraDevices = probeDevices(status);
+    }
+
+    private void configureChooserDialog(String[] cameras, JDialog dialog, CompletableFuture<Integer> chosenCamera) {
+        BorderLayout layout = (BorderLayout)dialog.getContentPane().getLayout();
+        JLabel videoLabel = (JLabel)layout.getLayoutComponent(BorderLayout.CENTER);
+
+        JComboBox<String> dropdown = new JComboBox<String>(cameras);
+
+        int cameraDeviceId = getCameraDeviceID();
+        if(cameraDeviceId >= 0 && cameraDeviceId < cameras.length) {
+            dropdown.setSelectedIndex(cameraDeviceId);
+        }
+
+        JPanel panel = new JPanel(new FlowLayout());
+
+        JButton okButton = new JButton(UIUtils.getString("button.choose.label"));
+        okButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                int deviceId = dropdown.getSelectedIndex();
+                chosenCamera.complete(Integer.valueOf(deviceId));
+            }
+        });
+        panel.add(new JLabel(UIUtils.getString("label.cameras")));
+        panel.add(dropdown);
+        panel.add(okButton);
+        JButton rescanButton = new JButton("Rescan");
+        rescanButton.addActionListener((e) -> {
+            Container content = dialog.getContentPane();
+            System.out.println("Content pane contains these components: " + Arrays.toString(content.getComponents()));
+            content.remove(panel);
+            content.add(videoLabel, BorderLayout.CENTER);
+            content.revalidate();
+            content.repaint();
+
+            // Forget what we know already
+            this.cameraDevices = null;
+
+            new Thread(() -> {
+                String[] cams = getDeviceList(videoLabel);
+
+                if(null != cams && cams.length > 0) {
+                    configureChooserDialog(cams, dialog, chosenCamera);
+                } else {
+                    chosenCamera.complete(-2);
+                }
+            }).start();
+        });
+        panel.add(rescanButton);
+
+        SwingUtilities.invokeLater(() -> {
+            // Replace the text with the new panel
+            Container content = dialog.getContentPane();
+            content.remove(videoLabel);
+            content.add(panel, BorderLayout.CENTER);
+            content.revalidate();
+            content.repaint();
+        });
     }
 
     /**
@@ -573,34 +651,8 @@ public class CodeScanner {
 
         CompletableFuture<Integer> chosenCamera = new CompletableFuture<Integer>();
 
-        if(null != cameras) {
-            // Build a drop-down of cameras
-            JComboBox<String> dropdown = new JComboBox<String>(cameras);
-
-            dropdown.setSelectedIndex(getCameraDeviceID());
-
-            JPanel panel = new JPanel(new FlowLayout());
-
-            JButton okButton = new JButton(UIUtils.getString("button.choose.label"));
-            okButton.addActionListener(new ActionListener() {
-                @Override
-                public void actionPerformed(ActionEvent e) {
-                    int deviceId = dropdown.getSelectedIndex();
-                    chosenCamera.complete(Integer.valueOf(deviceId));
-                }
-            });
-            panel.add(new JLabel(UIUtils.getString("label.cameras")));
-            panel.add(dropdown);
-            panel.add(okButton);
-
-            SwingUtilities.invokeLater(() -> {
-                // Replace the text with the new panel
-                Container content = dialog.getContentPane();
-                content.remove(videoLabel);
-                content.add(panel, BorderLayout.CENTER);
-                content.revalidate();
-                content.repaint();
-            });
+        if(null != cameras && cameras.length > 0) {
+            configureChooserDialog(cameras, dialog, chosenCamera);
 
             // Wait for the user to choose a camera.
             //
