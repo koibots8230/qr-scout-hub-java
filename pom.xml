@@ -186,6 +186,9 @@
                   <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
                   <mainClass>${main.class}</mainClass>
                 </manifest>
+                <manifestEntries>
+                  <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+                </manifestEntries>
               </archive>
             </configuration>
           </plugin>
@@ -834,6 +837,10 @@
                       <argument>--java-options</argument>
                       <argument>-splash:${APPDIR}/splash.png</argument>
 
+                      <!-- Allow native library access for unnamed modules (JavaCPP, OpenCV, etc.) -->
+                      <argument>--java-options</argument>
+                      <argument>--enable-native-access=ALL-UNNAMED</argument>
+
                       <argument>--verbose</argument>
                     </arguments>
                   </configuration>
@@ -1061,6 +1068,10 @@
                       <!-- Show a splash screen image during launch -->
                       <argument>--java-options</argument>
                       <argument>-splash:${APPDIR}/splash.png</argument>
+
+                      <!-- Allow native library access for unnamed modules (JavaCPP, OpenCV, etc.) -->
+                      <argument>--java-options</argument>
+                      <argument>--enable-native-access=ALL-UNNAMED</argument>
 
                       <argument>--verbose</argument>
                     </arguments>
@@ -1298,6 +1309,10 @@
                       <!-- Show a splash screen image during launch -->
                       <argument>--java-options</argument>
                       <argument>-splash:${APPDIR}/splash.png</argument>
+
+                      <!-- Allow native library access for unnamed modules (JavaCPP, OpenCV, etc.) -->
+                      <argument>--java-options</argument>
+                      <argument>--enable-native-access=ALL-UNNAMED</argument>
 
                       <argument>--verbose</argument>
                     </arguments>
