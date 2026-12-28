@@ -813,7 +813,10 @@ public class Main {
                     _databaseEditor = de;
                     _databaseEditor.setVisible(true);
                     _windowManager.registerWindow(de, de.getTitle());
-               }
+                }
+
+                _databaseEditor.toFront();
+                _databaseEditor.requestFocus();
             }
         };
 
