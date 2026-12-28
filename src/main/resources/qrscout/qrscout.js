@@ -136,6 +136,7 @@ function startApp() {
  */
 function resetForm() {
   resetTimers();
+  resetRangeValues();
   incrementFields();
 }
 
@@ -163,6 +164,20 @@ function resetTimers() {
   const timers = document.querySelectorAll('.lap-timer');
 
   timers.forEach(timer => { timer.resetTimer(); });
+}
+
+/**
+ * Resets any range-slider values to their defaults.
+ */
+function resetRangeValues() {
+  const ranges = document.querySelectorAll('input.range');
+
+  ranges.forEach(range => {
+	let label = document.getElementById('label_' + range.name);
+	if(label) {
+		label.replaceChildren(document.createTextNode(range.defaultValue));
+	}
+  });
 }
 
 /**
